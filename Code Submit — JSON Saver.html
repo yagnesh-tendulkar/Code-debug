@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Submit — JSON Saver</title>
+  <style>
+    /* =========================================================
+       GitHub Dark / VS Code inspired theme variables
+    ========================================================= */
+    :root {
+      --bg-canvas: #0d1117;
+      --bg-surface: #161b22;
+      --bg-inset: #010409;
+      --bg-hover: #1f242c;
+      --border: #30363d;
+      --border-muted: #21262d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-muted: #6e7681;
+      --accent: #2f81f7;
+      --accent-hover: #388bfd;
+      --success: #238636;
+      --success-hover: #2ea043;
+      --danger: #f85149;
+      --danger-bg: rgba(248, 81, 73, 0.12);
+      --danger-border: rgba(248, 81, 73, 0.35);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-inset);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
+    /* =========================================================
+       Header
+    ========================================================= */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(22, 27, 34, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 1rem;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #2f81f7, #8957e5);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    /* =========================================================
+       Buttons & Inputs
+    ========================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #21262d;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      background: #30363d;
+      border-color: #8b949e;
+    }
+
+    .btn-primary {
+      background: var(--success);
+      border-color: rgba(240, 246, 252, 0.12);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--success-hover);
+      border-color: rgba(240, 246, 252, 0.2);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      border-color: rgba(240, 246, 252, 0.12);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-accent:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+
+    .btn-danger:hover {
+      background: rgba(248, 81, 73, 0.22);
+      border-color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.78rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      background: rgba(47, 129, 247, 0.15);
+      color: #79c0ff;
+      border: 1px solid rgba(47, 129, 247, 0.3);
+    }
+
+    .badge-muted {
+      background: rgba(139, 148, 158, 0.15);
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+
+    /* =========================================================
+       Main Container & Card
+    ========================================================= */
+    .main {
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 0.9rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .card-subtitle {
+      margin: 0.2rem 0 0;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .card-body {
+      padding: 1.25rem;
+    }
+
+    /* Form Controls */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 640px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 0.4rem;
+    }
+
+    .field label .req {
+      color: var(--danger);
+    }
+
+    .input, .select {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-inset);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-mono {
+      font-family: var(--font-mono);
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(47, 129, 247, 0.22);
+    }
+
+    /* =========================================================
+       Code Editor with Synchronized Line Numbers
+    ========================================================= */
+    .editor-shell {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-inset);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .editor-shell:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(47, 129, 247, 0.18);
+    }
+
+    .editor-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.45rem 0.75rem;
+      background: #161b22;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .editor-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dot-r { background: #ff5f56; }
+    .dot-y { background: #ffbd2e; }
+    .dot-g { background: #27c93f; }
+
+    .editor-body {
+      display: flex;
+      height: 390px;
+      min-height: 280px;
+      position: relative;
+      background: var(--bg-inset);
+    }
+
+    .line-numbers {
+      width: 48px;
+      flex-shrink: 0;
+      padding: 0.85rem 0.5rem 0.85rem 0;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+      background: var(--bg-inset);
+      border-right: 1px solid var(--border-muted);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .code-textarea {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      padding: 0.85rem 1rem;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.55;
+      tab-size: 2;
+      -moz-tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    .code-textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .form-error {
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.85rem;
+      border-radius: 6px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: #ffa198;
+      font-size: 0.82rem;
+    }
+
+    .actions-bar {
+      margin-top: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .actions-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .hint-text {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================
+       Admin Toolbar & Table
+    ========================================================= */
+    .admin-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .file-label {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .file-label input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    thead {
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      text-align: left;
+      padding: 0.7rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 0.8rem 1rem;
+      border-bottom: 1px solid var(--border-muted);
+      vertical-align: middle;
+    }
+
+    tbody tr:hover {
+      background: var(--bg-hover);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .td-actions {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .td-actions .btn {
+      margin-left: 0.35rem;
+    }
+
+    .empty-state {
+      padding: 3rem 1.5rem;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .empty-state p {
+      margin: 0.4rem 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================
+       Code Viewer Modal
+    ========================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(1, 4, 9, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 820px;
+      max-height: 85vh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      padding: 0.85rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .modal-meta {
+      margin: 0.2rem 0 0;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .modal-code {
+      margin: 0;
+      padding: 1rem 1.25rem;
+      background: var(--bg-inset);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.55;
+      overflow: auto;
+      flex: 1;
+      white-space: pre;
+    }
+
+    /* =========================================================
+       Toast Notification
+    ========================================================= */
+    .toast {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      z-index: 60;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      background: #1f242c;
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.toast-success {
+      border-color: rgba(46, 160, 67, 0.55);
+      background: #12261e;
+      color: #7ee787;
+    }
+
+    .toast.toast-error {
+      border-color: var(--danger-border);
+      background: #2b1416;
+      color: #ffa198;
+    }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid var(--border-muted);
+      padding: 0.9rem 1rem;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <a id="nav-brand" href="#/" class="brand">
+        <span class="brand-icon">&lt;/&gt;</span>
+        <span>Code Submit</span>
+      </a>
+
+      <button id="nav-toggle-btn" type="button" class="btn">
+        Admin / Saved JSON
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- ==========================================
+         VIEW 1: EDITOR (Submit Code)
+    =========================================== -->
+    <section id="view-editor">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">Submit Code</h1>
+            <p class="card-subtitle">Enter your User ID, paste or write your code, and save it directly to <code>submissions.json</code>.</p>
+          </div>
+          <span id="saved-count-badge" class="badge badge-muted">0 saved</span>
+        </div>
+
+        <div class="card-body">
+          <form id="submit-form" novalidate>
+            <div class="form-row">
+              <div class="field">
+                <label for="input-user-id">User ID <span class="req">*</span></label>
+                <input
+                  id="input-user-id"
+                  type="text"
+                  class="input input-mono"
+                  placeholder="e.g., DEV-101 or user_42"
+                  autocomplete="off"
+                  required
+                />
+              </div>
+
+              <div class="field">
+                <label for="input-language">Language</label>
+                <select id="input-language" class="select">
+                  <option value="JavaScript">JavaScript</option>
+                  <option value="Python">Python</option>
+                  <option value="C">C</option>
+                  <option value="Java">Java</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="code-editor">Code <span class="req">*</span></label>
+              <div class="editor-shell">
+                <div class="editor-topbar">
+                  <div class="editor-dots">
+                    <span class="dot dot-r"></span>
+                    <span class="dot dot-y"></span>
+                    <span class="dot dot-g"></span>
+                  </div>
+                  <span id="editor-meta">JavaScript · Tab inserts 2 spaces</span>
+                </div>
+                <div class="editor-body">
+                  <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
+                  <textarea
+                    id="code-editor"
+                    class="code-textarea"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    placeholder="// Paste or write your code here..."
+                  ></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div id="form-error" class="form-error hidden" role="alert"></div>
+
+            <div class="actions-bar">
+              <span class="hint-text">Data is stored locally in <code>localStorage</code> and downloaded as JSON.</span>
+              <div class="actions-group">
+                <button id="btn-clear-editor" type="button" class="btn">
+                  Clear Editor
+                </button>
+                <button id="btn-save-download" type="submit" class="btn btn-primary">
+                  Save &amp; Download JSON
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         VIEW 2: ADMIN / SAVED JSON (#/admin)
+    =========================================== -->
+    <section id="view-admin" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">Admin / Saved JSON</h1>
+            <p class="card-subtitle">View, copy, import, export, or delete saved code submissions.</p>
+          </div>
+
+          <div class="admin-toolbar">
+            <button id="btn-download-all" type="button" class="btn btn-accent btn-sm">
+              Download submissions.json
+            </button>
+
+            <label class="btn btn-sm file-label" title="Import an existing submissions.json file">
+              <span>Import submissions.json</span>
+              <input id="input-import-json" type="file" accept=".json,application/json" />
+            </label>
+
+            <button id="btn-clear-all" type="button" class="btn btn-danger btn-sm">
+              Clear All
+            </button>
+
+            <button id="btn-back-editor" type="button" class="btn btn-sm">
+              Back to Editor
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User ID</th>
+                <th>Language</th>
+                <th>Timestamp</th>
+                <th style="text-align: right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="submissions-tbody"></tbody>
+          </table>
+
+          <div id="admin-empty" class="empty-state hidden">
+            <strong>No submissions saved yet.</strong>
+            <p>Go back to the editor to save a code snippet, or import an existing <code>submissions.json</code> file.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    Code Submit · Static GitHub Pages JSON Collector
+  </footer>
+
+  <!-- ==========================================
+       MODAL: CODE VIEWER
+  =========================================== -->
+  <div id="code-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-title" class="modal-title">Code</h2>
+          <p id="modal-meta" class="modal-meta"></p>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-copy-code" type="button" class="btn btn-primary btn-sm">Copy Code</button>
+          <button id="btn-close-modal" type="button" class="btn btn-sm">Close</button>
+        </div>
+      </div>
+      <pre id="modal-code" class="modal-code"></pre>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const STORAGE_KEY = 'code_submissions_json_v1';
+
+      // DOM elements
+      const viewEditor = document.getElementById('view-editor');
+      const viewAdmin = document.getElementById('view-admin');
+      const navBrand = document.getElementById('nav-brand');
+      const navToggleBtn = document.getElementById('nav-toggle-btn');
+
+      const submitForm = document.getElementById('submit-form');
+      const inputUserId = document.getElementById('input-user-id');
+      const inputLanguage = document.getElementById('input-language');
+      const editorMeta = document.getElementById('editor-meta');
+      const codeEditor = document.getElementById('code-editor');
+      const lineNumbers = document.getElementById('line-numbers');
+      const formError = document.getElementById('form-error');
+      const savedCountBadge = document.getElementById('saved-count-badge');
+
+      const btnClearEditor = document.getElementById('btn-clear-editor');
+      const btnDownloadAll = document.getElementById('btn-download-all');
+      const inputImportJson = document.getElementById('input-import-json');
+      const btnClearAll = document.getElementById('btn-clear-all');
+      const btnBackEditor = document.getElementById('btn-back-editor');
+
+      const submissionsTbody = document.getElementById('submissions-tbody');
+      const adminEmpty = document.getElementById('admin-empty');
+
+      const codeModal = document.getElementById('code-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalMeta = document.getElementById('modal-meta');
+      const modalCode = document.getElementById('modal-code');
+      const btnCopyCode = document.getElementById('btn-copy-code');
+      const btnCloseModal = document.getElementById('btn-close-modal');
+
+      const toast = document.getElementById('toast');
+      let toastTimer = null;
+      let currentView = 'editor';
+
+      // Storage helpers
+      function loadSubmissions() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function saveSubmissions(list) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+          updateSavedCount();
+          return true;
+        } catch (err) {
+          showToast('Failed to save to localStorage (quota exceeded or blocked).', 'error');
+          return false;
+        }
+      }
+
+      function updateSavedCount() {
+        const count = loadSubmissions().length;
+        savedCountBadge.textContent = `${count} saved`;
+      }
+
+      function showToast(message, type = 'success') {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.className = `toast ${type === 'error' ? 'toast-error' : 'toast-success'}`;
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 3200);
+      }
+
+      function showError(msg) {
+        if (!msg) {
+          formError.textContent = '';
+          formError.classList.add('hidden');
+          return;
+        }
+        formError.textContent = msg;
+        formError.classList.remove('hidden');
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatTimestamp(isoString) {
+        try {
+          return new Date(isoString).toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          });
+        } catch (err) {
+          return isoString;
+        }
+      }
+
+      function downloadJson(list) {
+        const json = JSON.stringify(list, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'submissions.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function setSafeHash(hash) {
+        try {
+          if (window.location.hash !== hash) {
+            window.history.replaceState(null, '', hash);
+          }
+        } catch (err) {
+          try {
+            window.location.hash = hash;
+          } catch (_) {
+            // Safe no-op in strictly sandboxed iframes
+          }
+        }
+      }
+
+      // Explicit view controller
+      function showView(viewName) {
+        currentView = viewName === 'admin' ? 'admin' : 'editor';
+
+        if (currentView === 'admin') {
+          viewEditor.classList.add('hidden');
+          viewAdmin.classList.remove('hidden');
+          navToggleBtn.textContent = 'Back to Editor';
+          setSafeHash('#/admin');
+          renderAdminTable();
+        } else {
+          viewAdmin.classList.add('hidden');
+          viewEditor.classList.remove('hidden');
+          navToggleBtn.textContent = 'Admin / Saved JSON';
+          setSafeHash('#/');
+          updateSavedCount();
+        }
+      }
+
+      // Line numbers sync
+      function updateLineNumbers() {
+        const lines = codeEditor.value.split('\n').length;
+        let html = '';
+        for (let i = 1; i <= lines; i++) {
+          html += i + '<br>';
+        }
+        lineNumbers.innerHTML = html;
+      }
+
+      codeEditor.addEventListener('input', () => {
+        updateLineNumbers();
+        if (!formError.classList.contains('hidden')) showError('');
+      });
+
+      codeEditor.addEventListener('scroll', () => {
+        lineNumbers.scrollTop = codeEditor.scrollTop;
+      });
+
+      // Tab inserts 2 spaces
+      codeEditor.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = codeEditor.selectionStart;
+          const end = codeEditor.selectionEnd;
+          const val = codeEditor.value;
+          codeEditor.value = val.substring(0, start) + '  ' + val.substring(end);
+          codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
+          updateLineNumbers();
+        }
+      });
+
+      inputLanguage.addEventListener('change', () => {
+        editorMeta.textContent = `${inputLanguage.value} · Tab inserts 2 spaces`;
+      });
+
+      // Header & navigation buttons
+      navBrand.addEventListener('click', (e) => {
+        e.preventDefault();
+        showView('editor');
+      });
+
+      navToggleBtn.addEventListener('click', () => {
+        showView(currentView === 'admin' ? 'editor' : 'admin');
+      });
+
+      btnBackEditor.addEventListener('click', () => {
+        showView('editor');
+      });
+
+      window.addEventListener('hashchange', () => {
+        const h = window.location.hash || '#/';
+        showView(h.startsWith('#/admin') ? 'admin' : 'editor');
+      });
+
+      // Clear Editor
+      btnClearEditor.addEventListener('click', () => {
+        codeEditor.value = '';
+        updateLineNumbers();
+        showError('');
+        codeEditor.focus();
+      });
+
+      // Save & Download JSON
+      submitForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const userId = inputUserId.value.trim();
+        const language = inputLanguage.value || 'JavaScript';
+        const code = codeEditor.value;
+
+        if (!userId) {
+          showError('Please enter a User ID.');
+          inputUserId.focus();
+          return;
+        }
+        if (!code.trim()) {
+          showError('Please paste or enter some code before saving.');
+          codeEditor.focus();
+          return;
+        }
+
+        showError('');
+
+        const entry = {
+          id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          userId,
+          language,
+          code,
+          submittedAt: new Date().toISOString(),
+        };
+
+        const list = loadSubmissions();
+        list.unshift(entry);
+        if (saveSubmissions(list)) {
+          downloadJson(list);
+          showToast(`Saved "${userId}" and downloaded submissions.json.`);
+        }
+      });
+
+      // Render Admin Table
+      function renderAdminTable() {
+        const list = loadSubmissions();
+
+        if (list.length === 0) {
+          submissionsTbody.innerHTML = '';
+          adminEmpty.classList.remove('hidden');
+          return;
+        }
+
+        adminEmpty.classList.add('hidden');
+        submissionsTbody.innerHTML = list
+          .map((item) => `
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 600;">${escapeHtml(item.userId)}</td>
+              <td><span class="badge">${escapeHtml(item.language || 'JavaScript')}</span></td>
+              <td style="color: var(--text-secondary); font-family: var(--font-mono); font-size: 0.78rem;">${escapeHtml(formatTimestamp(item.submittedAt))}</td>
+              <td class="td-actions">
+                <button type="button" class="btn btn-sm btn-view" data-id="${escapeHtml(item.id)}">View</button>
+                <button type="button" class="btn btn-danger btn-sm btn-delete" data-id="${escapeHtml(item.id)}">Delete</button>
+              </td>
+            </tr>
+          `)
+          .join('');
+      }
+
+      // Event delegation for View / Delete buttons
+      submissionsTbody.addEventListener('click', (e) => {
+        const viewBtn = e.target.closest('.btn-view');
+        const deleteBtn = e.target.closest('.btn-delete');
+
+        if (viewBtn) {
+          const id = viewBtn.dataset.id;
+          const item = loadSubmissions().find((x) => x.id === id);
+          if (!item) return;
+          modalTitle.textContent = item.userId;
+          modalMeta.textContent = `${item.language || 'JavaScript'} · ${formatTimestamp(item.submittedAt)}`;
+          modalCode.textContent = item.code || '';
+          codeModal.classList.remove('hidden');
+        } else if (deleteBtn) {
+          const id = deleteBtn.dataset.id;
+          const next = loadSubmissions().filter((x) => x.id !== id);
+          saveSubmissions(next);
+          renderAdminTable();
+          showToast('Submission deleted.');
+        }
+      });
+
+      // Download all submissions.json
+      btnDownloadAll.addEventListener('click', () => {
+        const list = loadSubmissions();
+        downloadJson(list);
+        showToast(`Downloaded submissions.json (${list.length} item${list.length === 1 ? '' : 's'}).`);
+      });
+
+      // Import submissions.json (merges without duplicates by id)
+      inputImportJson.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            const incoming = Array.isArray(parsed) ? parsed : [parsed];
+            const existing = loadSubmissions();
+            const existingIds = new Set(existing.map((x) => x.id));
+            let added = 0;
+
+            incoming.forEach((item) => {
+              if (item && item.userId && typeof item.code === 'string') {
+                const entryId = item.id || ('sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+                if (!existingIds.has(entryId)) {
+                  existing.push({
+                    id: entryId,
+                    userId: String(item.userId),
+                    language: String(item.language || 'JavaScript'),
+                    code: item.code,
+                    submittedAt: item.submittedAt || new Date().toISOString(),
+                  });
+                  existingIds.add(entryId);
+                  added++;
+                }
+              }
+            });
+
+            saveSubmissions(existing);
+            renderAdminTable();
+            showToast(`Imported ${added} submission${added === 1 ? '' : 's'}.`);
+          } catch (err) {
+            showToast('Invalid JSON file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Clear All (two-click inline guard, no confirm() dialog)
+      let clearArmed = false;
+      let clearTimer = null;
+      btnClearAll.addEventListener('click', () => {
+        if (!clearArmed) {
+          clearArmed = true;
+          btnClearAll.textContent = 'Click again to confirm';
+          clearTimer = setTimeout(() => {
+            clearArmed = false;
+            btnClearAll.textContent = 'Clear All';
+          }, 3500);
+          return;
+        }
+
+        clearTimeout(clearTimer);
+        clearArmed = false;
+        btnClearAll.textContent = 'Clear All';
+        saveSubmissions([]);
+        renderAdminTable();
+        showToast('All submissions cleared.');
+      });
+
+      // Code Viewer Modal
+      function closeModal() {
+        codeModal.classList.add('hidden');
+      }
+
+      btnCloseModal.addEventListener('click', closeModal);
+      codeModal.addEventListener('click', (e) => {
+        if (e.target === codeModal) closeModal();
+      });
+
+      btnCopyCode.addEventListener('click', () => {
+        const text = modalCode.textContent || '';
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Code copied to clipboard.');
+        } catch (err) {
+          showToast('Unable to copy code.', 'error');
+        }
+        ta.remove();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !codeModal.classList.contains('hidden')) {
+          closeModal();
+        }
+      });
+
+      // Initialize
+      updateLineNumbers();
+      updateSavedCount();
+      const initialHash = window.location.hash || '#/';
+      showView(initialHash.startsWith('#/admin') ? 'admin' : 'editor');
+    });
+  </script>
+</body>
+</html>

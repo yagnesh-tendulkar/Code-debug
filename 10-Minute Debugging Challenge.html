@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DebugSprint — 10-Minute JS Debugging Challenge</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Custom scrollbar for dark developer theme */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Code editor line-number synchronization */
+    .editor-textarea {
+      tab-size: 2;
+      -moz-tab-size: 2;
+      line-height: 1.625rem;
+    }
+    .line-numbers {
+      line-height: 1.625rem;
+      user-select: none;
+    }
+
+    /* Subtle pulse for timer warning */
+    @keyframes timerPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+    .timer-warning {
+      animation: timerPulse 1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <a href="#/" class="flex items-center gap-2.5 group">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+        </div>
+        <span class="font-semibold tracking-tight text-zinc-100 group-hover:text-white transition">Debug<span class="text-indigo-400">Sprint</span></span>
+      </a>
+
+      <!-- Active Workspace Status (Timer + User) -->
+      <div id="header-workspace-meta" class="hidden flex items-center gap-3 sm:gap-4">
+        <div class="hidden sm:flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="header-user-badge" class="font-mono text-zinc-200 font-medium"></span>
+        </div>
+        <div id="timer-badge" class="flex items-center gap-1.5 font-mono text-sm font-semibold px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-100 transition-colors">
+          <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="timer-display">10:00</span>
+        </div>
+      </div>
+
+      <!-- Right Route Switcher -->
+      <div class="flex items-center gap-2">
+        <a id="nav-challenge-btn" href="#/" class="hidden text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border border-zinc-800 text-zinc-300 hover:bg-zinc-900 hover:text-white transition">
+          ← Challenge
+        </a>
+        <a id="nav-admin-btn" href="#/admin" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 hover:bg-zinc-900 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>Admin</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main View Container -->
+  <main class="flex-1 flex flex-col">
+
+    <!-- ==========================================
+         VIEW 1: LOGIN / USER ID ENTRY
+    =========================================== -->
+    <section id="view-login" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-lg">
+        <!-- Subtle Badge -->
+        <div class="flex justify-center mb-5">
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+            Live JavaScript Debugging Assessment
+          </span>
+        </div>
+
+        <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-black/50">
+          <div class="text-center mb-7">
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">10-Minute Debugging Challenge</h1>
+            <p class="mt-2.5 text-sm text-zinc-400 leading-relaxed">
+              Find and fix <span class="text-zinc-200 font-medium">4 subtle bugs</span> inside a production e-commerce pricing calculator. Run tests directly in your browser and submit before the timer expires.
+            </p>
+          </div>
+
+          <!-- Quick Overview Cards -->
+          <div class="grid grid-cols-3 gap-3 mb-7">
+            <div class="bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3 text-center">
+              <div class="text-lg font-bold font-mono text-indigo-400">10:00</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">Time Limit</div>
+            </div>
+            <div class="bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3 text-center">
+              <div class="text-lg font-bold font-mono text-emerald-400">1</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">Buggy Snippet</div>
+            </div>
+            <div class="bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3 text-center">
+              <div class="text-lg font-bold font-mono text-amber-400">5</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">Test Cases</div>
+            </div>
+          </div>
+
+          <!-- Login Form -->
+          <form id="login-form" class="space-y-4">
+            <div>
+              <label for="input-user-id" class="block text-xs font-medium text-zinc-300 mb-1.5">
+                User ID <span class="text-rose-400">*</span>
+              </label>
+              <input
+                id="input-user-id"
+                type="text"
+                required
+                autocomplete="off"
+                placeholder="e.g., DEV-1042 or CS2026-08"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition"
+              />
+            </div>
+
+            <div>
+              <label for="input-user-name" class="block text-xs font-medium text-zinc-300 mb-1.5">
+                Full Name / Roll No <span class="text-zinc-500">(optional)</span>
+              </label>
+              <input
+                id="input-user-name"
+                type="text"
+                autocomplete="off"
+                placeholder="e.g., Aarav Sharma"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition"
+              />
+            </div>
+
+            <div id="login-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"></div>
+
+            <button
+              type="submit"
+              class="w-full mt-2 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Start 10-Minute Challenge</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+          </form>
+
+          <p class="mt-5 text-[11px] text-center text-zinc-500">
+            Timer starts immediately upon clicking start. Your submission is saved locally with timestamp.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         VIEW 2: DEBUGGING WORKSPACE
+    =========================================== -->
+    <section id="view-workspace" class="hidden flex-1 flex flex-col max-w-[1600px] w-full mx-auto p-3 sm:p-4 gap-3">
+      <!-- Top Split: Problem Statement + Code Editor -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-[460px]">
+
+        <!-- Left Pane: Problem Statement -->
+        <aside class="lg:col-span-4 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
+          <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/95">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Problem Statement
+            </h2>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">4 Bugs</span>
+          </div>
+
+          <div class="p-4 overflow-y-auto text-sm text-zinc-300 space-y-4 leading-relaxed">
+            <div>
+              <h3 class="text-base font-semibold text-white">E-Commerce Cart Total Calculator</h3>
+              <p class="mt-1.5 text-zinc-400 text-xs leading-relaxed">
+                Fix the function <code class="font-mono text-indigo-300 bg-zinc-950 px-1.5 py-0.5 rounded border border-zinc-800">calculateCartSummary(items, coupon)</code> so it accurately computes the subtotal, discount, tax, and final total without mutating the original input data.
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Business Rules</h4>
+              <ul class="space-y-2 text-xs text-zinc-300">
+                <li class="flex gap-2">
+                  <span class="text-indigo-400 font-bold">1.</span>
+                  <span>Calculate <strong>subtotal</strong> by summing <code class="font-mono text-zinc-200">price * qty</code> for <strong>every</strong> item in <code class="font-mono text-zinc-200">items</code>. Note: item <code class="font-mono text-zinc-200">price</code> or <code class="font-mono text-zinc-200">qty</code> may arrive as numeric strings (e.g., <code class="font-mono text-zinc-200">"19.99"</code>).</span>
+                </li>
+                <li class="flex gap-2">
+                  <span class="text-indigo-400 font-bold">2.</span>
+                  <span><strong>Coupon Discount:</strong> If <code class="font-mono text-zinc-200">coupon</code> is provided, apply its percentage <code class="font-mono text-zinc-200">percentOff</code> to the subtotal. If <code class="font-mono text-zinc-200">coupon.minSpend</code> is set and <code class="font-mono text-zinc-200">subtotal &lt; coupon.minSpend</code>, discount must be <code class="font-mono text-zinc-200">0</code>.</span>
+                </li>
+                <li class="flex gap-2">
+                  <span class="text-indigo-400 font-bold">3.</span>
+                  <span><strong>Tax (8%):</strong> Apply <code class="font-mono text-zinc-200">8%</code> tax on the <em>discounted subtotal</em> (<code class="font-mono text-zinc-200">subtotal - discount</code>), <strong>not</strong> before discount.</span>
+                </li>
+                <li class="flex gap-2">
+                  <span class="text-indigo-400 font-bold">4.</span>
+                  <span><strong>Immutability:</strong> Do <strong>not</strong> mutate the original <code class="font-mono text-zinc-200">items</code> array or any item objects inside it.</span>
+                </li>
+                <li class="flex gap-2">
+                  <span class="text-indigo-400 font-bold">5.</span>
+                  <span><strong>Precision:</strong> Return all monetary values rounded to exactly <strong>2 decimal places as numbers</strong> (e.g., <code class="font-mono text-zinc-200">10.5</code>, not <code class="font-mono text-zinc-200">"10.50"</code>).</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-3 space-y-1.5">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Expected Return Shape</div>
+              <pre class="font-mono text-xs text-emerald-300 overflow-x-auto">{
+  subtotal: Number,
+  discount: Number,
+  tax: Number,
+  total: Number,
+  itemCount: Number
+}</pre>
+            </div>
+
+            <div class="bg-indigo-500/5 border border-indigo-500/20 rounded-lg p-3 text-xs text-indigo-200/90">
+              <strong class="text-indigo-300">Tip:</strong> Check the loop boundary, type coercion, tax calculation order, and whether the input array gets mutated.
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Pane: Interactive Code Editor -->
+        <div class="lg:col-span-8 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
+          <!-- Editor Toolbar -->
+          <div class="px-4 py-2.5 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-900/95">
+            <div class="flex items-center gap-2">
+              <span class="flex gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+              </span>
+              <span class="ml-2 text-xs font-mono text-zinc-300">cartCalculator.js</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-reset-code" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white transition cursor-pointer">
+                Reset Code
+              </button>
+              <button id="btn-run-tests" type="button" class="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+                </svg>
+                Run &amp; Test
+              </button>
+              <button id="btn-submit-solution" type="button" class="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                Submit Solution
+              </button>
+            </div>
+          </div>
+
+          <!-- Editor Body with Line Numbers -->
+          <div class="relative flex flex-1 bg-zinc-950 min-h-[340px] max-h-[560px] overflow-hidden">
+            <div id="line-numbers" class="line-numbers py-4 px-3 text-right font-mono text-xs text-zinc-600 bg-zinc-950 border-r border-zinc-800/80 overflow-hidden select-none w-12 shrink-0"></div>
+            <textarea
+              id="code-editor"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              class="editor-textarea flex-1 w-full p-4 bg-zinc-950 text-zinc-100 font-mono text-xs sm:text-[13px] focus:outline-none resize-none overflow-auto whitespace-pre"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Pane: Test Runner & Console Output -->
+      <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Test Runner &amp; Console</h2>
+            <span id="test-summary-badge" class="text-xs font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+              Not run yet
+            </span>
+          </div>
+          <span class="text-[11px] text-zinc-500">Press <kbd class="px-1.5 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-300 font-mono">Ctrl/Cmd + Enter</kbd> to run tests</span>
+        </div>
+
+        <div id="test-output" class="p-4 max-h-72 overflow-y-auto space-y-2.5">
+          <div class="text-xs text-zinc-500 font-mono py-4 text-center">
+            Click <span class="text-emerald-400 font-semibold">"Run &amp; Test"</span> to compile your JavaScript and evaluate all 5 automated test cases.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         VIEW 3: SUBMISSION CONFIRMATION
+    =========================================== -->
+    <section id="view-confirmation" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
+        <div id="confirm-icon-wrap" class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-5">
+          <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+
+        <h2 id="confirm-title" class="text-2xl font-bold text-white">Submission Saved!</h2>
+        <p id="confirm-subtitle" class="mt-2 text-sm text-zinc-400">
+          Your solution has been recorded with a timestamp in local storage.
+        </p>
+
+        <div class="mt-6 bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-left space-y-2.5 text-sm">
+          <div class="flex justify-between">
+            <span class="text-zinc-500">User ID</span>
+            <span id="confirm-user-id" class="font-mono font-semibold text-zinc-100"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-500">Score</span>
+            <span id="confirm-score" class="font-mono font-semibold text-emerald-400"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-500">Time Taken</span>
+            <span id="confirm-time" class="font-mono text-zinc-200"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-500">Status</span>
+            <span id="confirm-status" class="font-mono text-zinc-200"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-500">Saved At</span>
+            <span id="confirm-date" class="font-mono text-xs text-zinc-300"></span>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-download-my-receipt" type="button" class="flex-1 py-2.5 px-4 rounded-xl border border-zinc-700 hover:bg-zinc-800 text-zinc-200 text-xs font-semibold transition cursor-pointer">
+            Download JSON Receipt
+          </button>
+          <a href="#/admin" class="flex-1 py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition">
+            View Admin Dashboard
+          </a>
+        </div>
+        <button id="btn-new-attempt" type="button" class="mt-3 text-xs text-zinc-500 hover:text-zinc-300 transition cursor-pointer">
+          Start another participant session →
+        </button>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         VIEW 4: ADMIN DASHBOARD (#/admin)
+    =========================================== -->
+    <section id="view-admin" class="hidden flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+
+      <!-- Admin Passcode Gate -->
+      <div id="admin-gate" class="max-w-sm mx-auto mt-12 bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-xl">
+        <div class="w-11 h-11 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mb-4">
+          <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-white">Admin Access</h2>
+        <p class="text-xs text-zinc-400 mt-1">Enter the organizer passcode to view submissions and manage storage files.</p>
+        <form id="admin-login-form" class="mt-4 space-y-3">
+          <input
+            id="admin-passcode-input"
+            type="password"
+            placeholder="Enter passcode"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+          />
+          <div id="admin-login-error" class="hidden text-xs text-rose-400">Incorrect passcode. Try again.</div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition cursor-pointer">
+            Unlock Dashboard
+          </button>
+        </form>
+        <p class="mt-4 text-[11px] text-zinc-500 text-center">
+          Demo passcode: <code class="font-mono text-zinc-300 bg-zinc-950 px-1.5 py-0.5 rounded border border-zinc-800">admin123</code>
+        </p>
+      </div>
+
+      <!-- Admin Dashboard Content -->
+      <div id="admin-dashboard" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-white">Submissions Dashboard</h1>
+            <p class="text-xs text-zinc-400 mt-0.5">All records stored in browser <code class="font-mono text-zinc-300">localStorage</code> + JSON storage file sync.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs font-medium px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 transition cursor-pointer flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              Import JSON
+              <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="btn-export-json" type="button" class="text-xs font-medium px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Export submissions.json
+            </button>
+            <button id="btn-export-csv" type="button" class="text-xs font-medium px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 transition cursor-pointer">
+              Export CSV
+            </button>
+            <button id="btn-clear-data" type="button" class="text-xs font-medium px-3 py-2 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition cursor-pointer">
+              Clear Data
+            </button>
+            <button id="btn-admin-logout" type="button" class="text-xs font-medium px-3 py-2 rounded-lg border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition cursor-pointer">
+              Lock
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary Metrics -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <div class="text-xs text-zinc-400">Total Submissions</div>
+            <div id="metric-total" class="text-2xl font-bold font-mono text-white mt-1">0</div>
+          </div>
+          <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <div class="text-xs text-zinc-400">Average Score</div>
+            <div id="metric-avg" class="text-2xl font-bold font-mono text-indigo-400 mt-1">0 / 5</div>
+          </div>
+          <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <div class="text-xs text-zinc-400">Full Pass Rate (5/5)</div>
+            <div id="metric-pass-rate" class="text-2xl font-bold font-mono text-emerald-400 mt-1">0%</div>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <input
+            id="admin-search"
+            type="text"
+            placeholder="Search by User ID, Name, or Status..."
+            class="sm:w-80 px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+          />
+          <select id="admin-sort" class="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 focus:outline-none">
+            <option value="newest">Sort: Newest First</option>
+            <option value="oldest">Sort: Oldest First</option>
+            <option value="score_desc">Sort: Highest Score</option>
+            <option value="time_asc">Sort: Fastest Time</option>
+          </select>
+        </div>
+
+        <!-- Submissions Table -->
+        <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-zinc-800 bg-zinc-950/60 text-[11px] uppercase tracking-wider text-zinc-400">
+                  <th class="px-4 py-3 font-semibold">User ID</th>
+                  <th class="px-4 py-3 font-semibold">Name</th>
+                  <th class="px-4 py-3 font-semibold">Date &amp; Time</th>
+                  <th class="px-4 py-3 font-semibold">Score</th>
+                  <th class="px-4 py-3 font-semibold">Time Taken</th>
+                  <th class="px-4 py-3 font-semibold">Status</th>
+                  <th class="px-4 py-3 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-table-body" class="divide-y divide-zinc-800/70 text-sm">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+          <div id="admin-empty-state" class="hidden py-12 text-center text-sm text-zinc-500">
+            No submissions found yet. Complete the challenge or import a <code class="font-mono text-zinc-400">submissions.json</code> file.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: View Submitted Code -->
+  <div id="code-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-3xl bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-white font-mono" id="modal-title">Submission Code</h3>
+          <p class="text-xs text-zinc-400 mt-0.5" id="modal-subtitle"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-copy-modal-code" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition cursor-pointer">
+            Copy Code
+          </button>
+          <button id="btn-close-modal" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <pre id="modal-code-content" class="p-4 bg-zinc-950 font-mono text-xs text-zinc-200 overflow-auto flex-1 leading-relaxed"></pre>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-medium shadow-xl"></div>
+
+  <script>
+    /* =====================================================================
+       CONFIGURATION & BUGGY CODE CHALLENGE
+    ===================================================================== */
+    const STORAGE_KEY = 'debugsprint_submissions_v1';
+    const ADMIN_PASSCODE = 'admin123'; // Change this before deploying
+    const TOTAL_SECONDS = 10 * 60; // 10 minutes
+    const WARNING_SECONDS = 2 * 60; // Red warning under 2 minutes
+
+    // Buggy starter code (4 intentional bugs calibrated for ~10 minutes)
+    const BUGGY_CODE = `/**
+ * E-Commerce Cart Total Calculator
+ * Fix all bugs so the function passes every test case.
+ *
+ * @param {Array<{name: string, price: number|string, qty: number|string}>} items
+ * @param {{code: string, percentOff: number, minSpend?: number}|null} coupon
+ * @returns {{subtotal: number, discount: number, tax: number, total: number, itemCount: number}}
+ */
+function calculateCartSummary(items, coupon = null) {
+  let subtotal = 0;
+  let itemCount = 0;
+
+  // Bug 1: Off-by-one loop misses the last item
+  for (let i = 0; i < items.length - 1; i++) {
+    const item = items[i];
+    // Bug 2: No numeric coercion when price/qty arrive as strings
+    const lineTotal = item.price * item.qty;
+    subtotal += lineTotal;
+    itemCount += item.qty;
+
+    // Bug 4: Mutates original input item object!
+    item.lineTotal = lineTotal;
+  }
+
+  let discount = 0;
+  if (coupon && coupon.percentOff) {
+    if (!coupon.minSpend || subtotal > coupon.minSpend) {
+      discount = subtotal * (coupon.percentOff / 100);
+    }
+  }
+
+  // Bug 3: Tax (8%) is calculated BEFORE subtracting the discount
+  const tax = subtotal * 0.08;
+  const total = subtotal - discount + tax;
+
+  const round2 = (n) => Math.round(n * 100) / 100;
+
+  return {
+    subtotal: round2(subtotal),
+    discount: round2(discount),
+    tax: round2(tax),
+    total: round2(total),
+    itemCount: itemCount
+  };
+}`;
+
+    // Automated Test Suite (5 comprehensive test cases)
+    const TEST_CASES = [
+      {
+        name: 'Basic cart without coupon (checks off-by-one loop)',
+        run: (fn) => {
+          const items = [
+            { name: 'Book', price: 15, qty: 2 },
+            { name: 'Pen', price: 2.5, qty: 4 },
+          ];
+          const expected = { subtotal: 40, discount: 0, tax: 3.2, total: 43.2, itemCount: 6 };
+          return { actual: fn(items, null), expected };
+        },
+      },
+      {
+        name: 'String price & quantity coercion',
+        run: (fn) => {
+          const items = [
+            { name: 'USB Cable', price: '12.50', qty: '2' },
+            { name: 'Adapter', price: '25', qty: 1 },
+          ];
+          const expected = { subtotal: 50, discount: 0, tax: 4, total: 54, itemCount: 3 };
+          return { actual: fn(items, null), expected };
+        },
+      },
+      {
+        name: 'Coupon discount applied BEFORE 8% tax',
+        run: (fn) => {
+          const items = [{ name: 'Headphones', price: 100, qty: 1 }];
+          const coupon = { code: 'SAVE20', percentOff: 20, minSpend: 50 };
+          const expected = { subtotal: 100, discount: 20, tax: 6.4, total: 86.4, itemCount: 1 };
+          return { actual: fn(items, coupon), expected };
+        },
+      },
+      {
+        name: 'Coupon minSpend boundary (exact match qualifies)',
+        run: (fn) => {
+          const items = [{ name: 'Lamp', price: 50, qty: 1 }];
+          const coupon = { code: 'EXACT10', percentOff: 10, minSpend: 50 };
+          const expected = { subtotal: 50, discount: 5, tax: 3.6, total: 48.6, itemCount: 1 };
+          return { actual: fn(items, coupon), expected };
+        },
+      },
+      {
+        name: 'Immutability check (does not mutate input items)',
+        run: (fn) => {
+          const items = [
+            { name: 'Mug', price: 10, qty: 2 },
+            { name: 'Coaster', price: 5, qty: 1 },
+          ];
+          const snapshot = JSON.stringify(items);
+          const result = fn(items, null);
+          const mutated = JSON.stringify(items) !== snapshot;
+          return {
+            actual: { mutated, subtotal: result ? result.subtotal : null },
+            expected: { mutated: false, subtotal: 25 },
+          };
+        },
+      },
+    ];
+
+    /* =====================================================================
+       APPLICATION STATE
+    ===================================================================== */
+    let currentUser = null; // { userId, name }
+    let timerInterval = null;
+    let remainingSeconds = TOTAL_SECONDS;
+    let sessionStartTime = null;
+    let lastSubmission = null;
+    let isAdminUnlocked = false;
+
+    /* =====================================================================
+       DOM REFERENCES
+    ===================================================================== */
+    const views = {
+      login: document.getElementById('view-login'),
+      workspace: document.getElementById('view-workspace'),
+      confirmation: document.getElementById('view-confirmation'),
+      admin: document.getElementById('view-admin'),
+    };
+    const headerWorkspaceMeta = document.getElementById('header-workspace-meta');
+    const headerUserBadge = document.getElementById('header-user-badge');
+    const timerBadge = document.getElementById('timer-badge');
+    const timerDisplay = document.getElementById('timer-display');
+    const navChallengeBtn = document.getElementById('nav-challenge-btn');
+    const navAdminBtn = document.getElementById('nav-admin-btn');
+
+    const codeEditor = document.getElementById('code-editor');
+    const lineNumbers = document.getElementById('line-numbers');
+    const testOutput = document.getElementById('test-output');
+    const testSummaryBadge = document.getElementById('test-summary-badge');
+
+    /* =====================================================================
+       UTILITIES
+    ===================================================================== */
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl transition ${
+        isError
+          ? 'bg-rose-950 border-rose-700 text-rose-200'
+          : 'bg-zinc-800 border-zinc-700 text-zinc-100'
+      }`;
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    function formatMMSS(sec) {
+      const m = Math.floor(Math.max(0, sec) / 60);
+      const s = Math.max(0, sec) % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getSubmissions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveSubmissions(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function deepEqual(a, b) {
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+
+    /* =====================================================================
+       HASH ROUTING (#/ and #/admin)
+    ===================================================================== */
+    function renderRoute() {
+      const hash = window.location.hash || '#/';
+      Object.values(views).forEach((el) => el.classList.add('hidden'));
+
+      if (hash.startsWith('#/admin')) {
+        views.admin.classList.remove('hidden');
+        headerWorkspaceMeta.classList.add('hidden');
+        navChallengeBtn.classList.remove('hidden');
+        navAdminBtn.classList.add('hidden');
+
+        if (isAdminUnlocked) {
+          document.getElementById('admin-gate').classList.add('hidden');
+          document.getElementById('admin-dashboard').classList.remove('hidden');
+          renderAdminDashboard();
+        } else {
+          document.getElementById('admin-gate').classList.remove('hidden');
+          document.getElementById('admin-dashboard').classList.add('hidden');
+        }
+      } else {
+        navChallengeBtn.classList.add('hidden');
+        navAdminBtn.classList.remove('hidden');
+
+        if (currentUser && timerInterval) {
+          views.workspace.classList.remove('hidden');
+          headerWorkspaceMeta.classList.remove('hidden');
+        } else if (lastSubmission && hash === '#/done') {
+          views.confirmation.classList.remove('hidden');
+          headerWorkspaceMeta.classList.add('hidden');
+        } else {
+          views.login.classList.remove('hidden');
+          headerWorkspaceMeta.classList.add('hidden');
+        }
+      }
+    }
+
+    window.addEventListener('hashchange', renderRoute);
+
+    /* =====================================================================
+       CODE EDITOR LINE NUMBERS & TAB SUPPORT
+    ===================================================================== */
+    function updateLineNumbers() {
+      const count = codeEditor.value.split('\n').length;
+      lineNumbers.innerHTML = Array.from({ length: count }, (_, i) => i + 1).join('<br>');
+    }
+
+    codeEditor.addEventListener('input', updateLineNumbers);
+    codeEditor.addEventListener('scroll', () => {
+      lineNumbers.scrollTop = codeEditor.scrollTop;
+    });
+
+    // Support Tab key indentation inside textarea
+    codeEditor.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = codeEditor.selectionStart;
+        const end = codeEditor.selectionEnd;
+        codeEditor.value = codeEditor.value.substring(0, start) + '  ' + codeEditor.value.substring(end);
+        codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
+        updateLineNumbers();
+      }
+      // Ctrl/Cmd + Enter runs tests
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runTests(true);
+      }
+    });
+
+    /* =====================================================================
+       TIMER MANAGEMENT
+    ===================================================================== */
+    function startTimer() {
+      stopTimer();
+      remainingSeconds = TOTAL_SECONDS;
+      sessionStartTime = Date.now();
+      updateTimerUI();
+
+      timerInterval = setInterval(() => {
+        remainingSeconds -= 1;
+        updateTimerUI();
+        if (remainingSeconds <= 0) {
+          stopTimer();
+          handleSubmit('Timed Out');
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function updateTimerUI() {
+      timerDisplay.textContent = formatMMSS(remainingSeconds);
+      if (remainingSeconds <= WARNING_SECONDS) {
+        timerBadge.className = 'flex items-center gap-1.5 font-mono text-sm font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 timer-warning';
+      } else {
+        timerBadge.className = 'flex items-center gap-1.5 font-mono text-sm font-semibold px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-100';
+      }
+    }
+
+    /* =====================================================================
+       SAFE IN-BROWSER JS COMPILER & TEST RUNNER
+    ===================================================================== */
+    function runTests(renderUI = true) {
+      const userCode = codeEditor.value;
+      const results = [];
+      let passed = 0;
+      let compileError = null;
+
+      try {
+        // Compile user function in isolated Function scope
+        const fnFactory = new Function(`
+          "use strict";
+          ${userCode}
+          if (typeof calculateCartSummary !== 'function') {
+            throw new Error("Function 'calculateCartSummary' is not defined.");
+          }
+          return calculateCartSummary;
+        `);
+        const userFn = fnFactory();
+
+        for (const tc of TEST_CASES) {
+          try {
+            const { actual, expected } = tc.run(userFn);
+            const ok = deepEqual(actual, expected);
+            if (ok) passed++;
+            results.push({ name: tc.name, passed: ok, expected, actual, error: null });
+          } catch (runtimeErr) {
+            results.push({ name: tc.name, passed: false, expected: null, actual: null, error: runtimeErr.message });
+          }
+        }
+      } catch (err) {
+        compileError = err.message;
+      }
+
+      if (renderUI) {
+        renderTestResults(results, passed, compileError);
+      }
+
+      return { passed, total: TEST_CASES.length, results, compileError };
+    }
+
+    function renderTestResults(results, passed, compileError) {
+      if (compileError) {
+        testSummaryBadge.textContent = 'Syntax / Compile Error';
+        testSummaryBadge.className = 'text-xs font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        testOutput.innerHTML = `
+          <div class="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 font-mono text-xs">
+            <div class="font-semibold mb-1">Compilation Error:</div>
+            <div>${escapeHtml(compileError)}</div>
+          </div>
+        `;
+        return;
+      }
+
+      const allPassed = passed === TEST_CASES.length;
+      testSummaryBadge.textContent = `${passed} / ${TEST_CASES.length} Passed`;
+      testSummaryBadge.className = allPassed
+        ? 'text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+        : 'text-xs font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+
+      testOutput.innerHTML = results
+        .map(
+          (r, i) => `
+          <div class="p-3 rounded-lg border ${
+            r.passed ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-rose-500/5 border-rose-500/20'
+          }">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium ${r.passed ? 'text-emerald-200' : 'text-rose-200'}">
+                Test ${i + 1}: ${escapeHtml(r.name)}
+              </span>
+              <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded ${
+                r.passed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+              }">
+                ${r.passed ? 'PASS' : 'FAIL'}
+              </span>
+            </div>
+            ${
+              r.error
+                ? `<div class="mt-1.5 font-mono text-[11px] text-rose-300">Error: ${escapeHtml(r.error)}</div>`
+                : !r.passed
+                ? `<div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+                     <div class="bg-zinc-950 p-2 rounded border border-zinc-800"><span class="text-zinc-500">Expected:</span> <span class="text-emerald-300">${escapeHtml(JSON.stringify(r.expected))}</span></div>
+                     <div class="bg-zinc-950 p-2 rounded border border-zinc-800"><span class="text-zinc-500">Actual:</span> <span class="text-rose-300">${escapeHtml(JSON.stringify(r.actual))}</span></div>
+                   </div>`
+                : ''
+            }
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    /* =====================================================================
+       SUBMISSION FLOW
+    ===================================================================== */
+    function handleSubmit(status = 'Submitted') {
+      if (!currentUser) return;
+      stopTimer();
+
+      const elapsedSeconds = Math.min(
+        TOTAL_SECONDS,
+        Math.max(1, Math.round((Date.now() - sessionStartTime) / 1000))
+      );
+      const evaluation = runTests(false);
+      const now = new Date();
+
+      const submission = {
+        id: 'SUB-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        userId: currentUser.userId,
+        userName: currentUser.name || '—',
+        code: codeEditor.value,
+        passed: evaluation.passed,
+        total: evaluation.total,
+        score: `${evaluation.passed}/${evaluation.total}`,
+        timeTakenSeconds: elapsedSeconds,
+        timeTakenFormatted: formatMMSS(elapsedSeconds),
+        status: status,
+        timestampISO: now.toISOString(),
+        timestampReadable: now.toLocaleString('en-IN', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      };
+
+      const all = getSubmissions();
+      all.unshift(submission);
+      saveSubmissions(all);
+
+      lastSubmission = submission;
+      currentUser = null;
+
+      // Populate Confirmation View
+      document.getElementById('confirm-title').textContent =
+        status === 'Timed Out' ? "Time's Up — Auto Submitted" : 'Submission Saved!';
+      document.getElementById('confirm-user-id').textContent = submission.userId;
+      document.getElementById('confirm-score').textContent = submission.score;
+      document.getElementById('confirm-time').textContent = submission.timeTakenFormatted;
+      document.getElementById('confirm-status').textContent = submission.status;
+      document.getElementById('confirm-date').textContent = submission.timestampReadable;
+
+      window.location.hash = '#/done';
+      renderRoute();
+    }
+
+    /* =====================================================================
+       ADMIN DASHBOARD & STORAGE FILE SYNC
+    ===================================================================== */
+    function renderAdminDashboard() {
+      const all = getSubmissions();
+      const query = (document.getElementById('admin-search').value || '').trim().toLowerCase();
+      const sortMode = document.getElementById('admin-sort').value;
+
+      // Metrics
+      const total = all.length;
+      const avgPassed = total ? (all.reduce((s, x) => s + x.passed, 0) / total).toFixed(1) : '0';
+      const fullPassCount = all.filter((x) => x.passed === x.total).length;
+      const passRate = total ? Math.round((fullPassCount / total) * 100) : 0;
+
+      document.getElementById('metric-total').textContent = total;
+      document.getElementById('metric-avg').textContent = `${avgPassed} / ${TEST_CASES.length}`;
+      document.getElementById('metric-pass-rate').textContent = `${passRate}%`;
+
+      // Filter
+      let filtered = all.filter((s) => {
+        if (!query) return true;
+        return (
+          (s.userId || '').toLowerCase().includes(query) ||
+          (s.userName || '').toLowerCase().includes(query) ||
+          (s.status || '').toLowerCase().includes(query)
+        );
+      });
+
+      // Sort
+      filtered.sort((a, b) => {
+        if (sortMode === 'oldest') return new Date(a.timestampISO) - new Date(b.timestampISO);
+        if (sortMode === 'score_desc') return b.passed - a.passed || a.timeTakenSeconds - b.timeTakenSeconds;
+        if (sortMode === 'time_asc') return a.timeTakenSeconds - b.timeTakenSeconds;
+        return new Date(b.timestampISO) - new Date(a.timestampISO);
+      });
+
+      const tbody = document.getElementById('admin-table-body');
+      const empty = document.getElementById('admin-empty-state');
+
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = filtered
+        .map((s) => {
+          const isPerfect = s.passed === s.total;
+          const badgeClass = isPerfect
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : s.passed > 0
+            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+
+          return `
+            <tr class="hover:bg-zinc-800/40 transition">
+              <td class="px-4 py-3 font-mono font-semibold text-zinc-100">${escapeHtml(s.userId)}</td>
+              <td class="px-4 py-3 text-zinc-300 text-xs">${escapeHtml(s.userName || '—')}</td>
+              <td class="px-4 py-3 text-zinc-400 text-xs font-mono">${escapeHtml(s.timestampReadable)}</td>
+              <td class="px-4 py-3">
+                <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded border ${badgeClass}">
+                  ${escapeHtml(s.score)}
+                </span>
+              </td>
+              <td class="px-4 py-3 font-mono text-xs text-zinc-300">${escapeHtml(s.timeTakenFormatted)}</td>
+              <td class="px-4 py-3 text-xs">
+                <span class="${s.status === 'Timed Out' ? 'text-amber-300' : 'text-zinc-300'}">${escapeHtml(s.status)}</span>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button
+                  type="button"
+                  data-view-id="${escapeHtml(s.id)}"
+                  class="btn-view-code text-xs font-medium px-2.5 py-1.5 rounded-lg border border-zinc-700 bg-zinc-950 hover:bg-zinc-800 text-indigo-300 transition cursor-pointer"
+                >
+                  View Code
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      document.querySelectorAll('.btn-view-code').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = all.find((x) => x.id === btn.dataset.viewId);
+          if (!item) return;
+          document.getElementById('modal-title').textContent = `${item.userId} — Score ${item.score}`;
+          document.getElementById('modal-subtitle').textContent = `${item.timestampReadable} • Time: ${item.timeTakenFormatted} • ${item.status}`;
+          document.getElementById('modal-code-content').textContent = item.code;
+          document.getElementById('code-modal').classList.remove('hidden');
+        });
+      });
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    /* =====================================================================
+       EVENT LISTENERS
+    ===================================================================== */
+    // Start Challenge
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const userId = document.getElementById('input-user-id').value.trim();
+      const name = document.getElementById('input-user-name').value.trim();
+      const errEl = document.getElementById('login-error');
+
+      if (!userId) {
+        errEl.textContent = 'Please enter a valid User ID.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      currentUser = { userId, name };
+      headerUserBadge.textContent = userId;
+      codeEditor.value = BUGGY_CODE;
+      updateLineNumbers();
+      testSummaryBadge.textContent = 'Not run yet';
+      testSummaryBadge.className = 'text-xs font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400';
+      testOutput.innerHTML = `<div class="text-xs text-zinc-500 font-mono py-4 text-center">Click <span class="text-emerald-400 font-semibold">"Run &amp; Test"</span> to evaluate your fixes.</div>`;
+
+      startTimer();
+      window.location.hash = '#/challenge';
+      renderRoute();
+    });
+
+    // Reset code
+    document.getElementById('btn-reset-code').addEventListener('click', () => {
+      codeEditor.value = BUGGY_CODE;
+      updateLineNumbers();
+      showToast('Code reset to original buggy snippet.');
+    });
+
+    // Run tests
+    document.getElementById('btn-run-tests').addEventListener('click', () => {
+      runTests(true);
+    });
+
+    // Submit solution
+    document.getElementById('btn-submit-solution').addEventListener('click', () => {
+      handleSubmit('Submitted');
+    });
+
+    // Confirmation actions
+    document.getElementById('btn-download-my-receipt').addEventListener('click', () => {
+      if (!lastSubmission) return;
+      downloadFile(
+        JSON.stringify(lastSubmission, null, 2),
+        `submission_${lastSubmission.userId}.json`,
+        'application/json'
+      );
+    });
+
+    document.getElementById('btn-new-attempt').addEventListener('click', () => {
+      lastSubmission = null;
+      document.getElementById('input-user-id').value = '';
+      document.getElementById('input-user-name').value = '';
+      window.location.hash = '#/';
+      renderRoute();
+    });
+
+    // Admin login
+    document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pass = document.getElementById('admin-passcode-input').value;
+      const err = document.getElementById('admin-login-error');
+      if (pass === ADMIN_PASSCODE) {
+        err.classList.add('hidden');
+        isAdminUnlocked = true;
+        document.getElementById('admin-passcode-input').value = '';
+        renderRoute();
+      } else {
+        err.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btn-admin-logout').addEventListener('click', () => {
+      isAdminUnlocked = false;
+      renderRoute();
+    });
+
+    document.getElementById('admin-search').addEventListener('input', renderAdminDashboard);
+    document.getElementById('admin-sort').addEventListener('change', renderAdminDashboard);
+
+    // Export submissions.json
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const data = getSubmissions();
+      downloadFile(JSON.stringify(data, null, 2), 'submissions.json', 'application/json');
+      showToast(`Exported ${data.length} submission(s) to submissions.json`);
+    });
+
+    // Export CSV
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const data = getSubmissions();
+      const headers = ['ID', 'User ID', 'Name', 'Score', 'Passed', 'Total', 'Time Taken', 'Status', 'Date (ISO)'];
+      const rows = data.map((s) =>
+        [
+          s.id,
+          s.userId,
+          s.userName,
+          s.score,
+          s.passed,
+          s.total,
+          s.timeTakenFormatted,
+          s.status,
+          s.timestampISO,
+        ]
+          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+          .join(',')
+      );
+      downloadFile([headers.join(','), ...rows].join('\n'), 'submissions.csv', 'text/csv');
+      showToast('Exported submissions.csv');
+    });
+
+    // Import & merge submissions.json
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          const incomingList = Array.isArray(imported) ? imported : [imported];
+          const existing = getSubmissions();
+          const existingIds = new Set(existing.map((x) => x.id));
+          let added = 0;
+
+          incomingList.forEach((item) => {
+            if (item && item.userId && !existingIds.has(item.id)) {
+              existing.push(item);
+              added++;
+            }
+          });
+
+          saveSubmissions(existing);
+          renderAdminDashboard();
+          showToast(`Imported ${added} new submission(s).`);
+        } catch (err) {
+          showToast('Invalid JSON file.', true);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Clear all data (using inline double-click guard instead of confirm())
+    let clearArmed = false;
+    let clearTimer = null;
+    document.getElementById('btn-clear-data').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      if (!clearArmed) {
+        clearArmed = true;
+        btn.textContent = 'Click again to clear';
+        clearTimer = setTimeout(() => {
+          clearArmed = false;
+          btn.textContent = 'Clear Data';
+        }, 3500);
+      } else {
+        clearTimeout(clearTimer);
+        clearArmed = false;
+        btn.textContent = 'Clear Data';
+        localStorage.removeItem(STORAGE_KEY);
+        renderAdminDashboard();
+        showToast('All submissions cleared.');
+      }
+    });
+
+    // Modal close & copy
+    document.getElementById('btn-close-modal').addEventListener('click', () => {
+      document.getElementById('code-modal').classList.add('hidden');
+    });
+    document.getElementById('code-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'code-modal') {
+        document.getElementById('code-modal').classList.add('hidden');
+      }
+    });
+    document.getElementById('btn-copy-modal-code').addEventListener('click', () => {
+      const text = document.getElementById('modal-code-content').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Code copied to clipboard.');
+    });
+
+    // Initialize app on load
+    renderRoute();
+  </script>
+</body>
+</html>
